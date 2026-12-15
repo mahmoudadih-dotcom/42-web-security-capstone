@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lab 1: Clickjacking (UI Redressing) | Web Security Sandbox</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    /* Lab 1 Custom Interactive Canvas Styles */
+    .decoy-container {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      height: 220px;
+      margin: 1rem auto;
+      border: 1px solid var(--surface-border-bright);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #1e293b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    .decoy-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      text-align: center;
+      z-index: 1;
+      pointer-events: auto;
+    }
+
+    .decoy-btn {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 1.05rem;
+      border: none;
+      padding: 0.85rem 1.8rem;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+      margin-top: 0.75rem;
+    }
+
+    .malicious-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      transition: opacity 0.2s ease;
+      background: rgba(239, 68, 68, 0.15);
+      border: 2px dashed var(--vuln-color);
+    }
+
+    .hidden-action-btn {
+      background: #dc2626;
+      color: #fff;
+      font-weight: 800;
+      font-size: 1rem;
+      border: 2px solid #ef4444;
+      padding: 0.85rem 1.8rem;
+      border-radius: 999px;
+      cursor: pointer;
+      margin-top: 0.75rem;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+    }
+
+    .blocked-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 14, 23, 0.94);
+      z-index: 10;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .blocked-badge {
+      font-family: var(--font-mono);
+      color: var(--fixed-color);
+      font-size: 0.85rem;
+      background: var(--fixed-bg);
+      border: 1px solid var(--fixed-border);
+      padding: 0.3rem 0.8rem;
+      border-radius: var(--radius-sm);
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <header class="header-nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="brand-icon">42</div>
+        <span>Security Sandbox</span>
+      </a>
+      <nav>
+        <ul class="nav-links">
+          <li><a href="index.html" class="nav-link">Home</a></li>
+          <li><a href="lab-clickjacking.html" class="nav-link active">Lab 1: Clickjacking</a></li>
+          <li><a href="lab-open-redirect.html" class="nav-link">Lab 2: Open Redirect</a></li>
+          <li><a href="lab-dom-clobbering.html" class="nav-link">Lab 3: DOM Clobbering</a></li>
+          <li><span id="lab-word-counter" class="word-counter-badge">Calculating words...</span></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Wrapper -->
+  <main class="main-wrapper">
+
+    <!-- Page Hero -->
+    <section class="page-hero">
+      <div class="hero-meta">
+        <span class="tag-badge tag-owasp">OWASP A05:2021 — Security Misconfiguration</span>
+        <span class="tag-badge tag-cwe">CWE-1021</span>
+        <span class="tag-badge tag-lab">Lab 01</span>
+      </div>
+      <h1 class="hero-title">Clickjacking (UI Redressing)</h1>
+      <p class="hero-subtitle">
+        An attacker overlays a transparent, malicious interface over an authentic button to hijack user interactions without consent.
+      </p>
+    </section>
+
+    <!-- Master Vulnerable / Fixed Toggle -->
+    <section id="mode-toggle-wrapper" class="toggle-wrapper mode-vulnerable">
+      <div class="toggle-info">
+        <h3>Sandbox Defense Controller</h3>
+        <p id="mode-status-text"><span style="color: var(--vuln-color);">● Vulnerable Mode Active</span> — Framing permitted, no UI protections</p>
+      </div>
+      <div class="switch-container">
+        <div class="toggle-btn-group">
+          <button id="toggle-btn-vuln" class="toggle-pill pill-vuln active" type="button">Vulnerable</button>
+          <button id="toggle-btn-fixed" class="toggle-pill pill-fixed" type="button">Fixed</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grid Layout -->
+    <div class="lab-grid lab-grid-split">
+
+      <!-- LEFT COLUMN: What it is, The line, Why it matters, Sources -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+
+        <!-- 1. What it is -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 1</span>
+            <h2 class="section-title">What it is</h2>
+          </div>
+          <div class="section-content">
+            <p>
+              Clickjacking (<strong>OWASP A05:2021 &bull; CWE-1021</strong>) overlays an invisible, clickable layer over a visible button. Visitors think they are clicking a harmless prize, but their click triggers an underlying action. Missing framing headers allow malicious pages to frame the site.
+            </p>
+          </div>
+        </article>
+
+        <!-- 2. The line -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 2</span>
+            <h2 class="section-title">The line</h2>
+          </div>
+          <div class="section-content">
+            <p>
+              Vulnerable action endpoint missing framing headers:
+            </p>
+
+            <div id="code-section-vuln" class="code-container">
+              <div class="code-header">
+                <span>sensitive-action.html (Vulnerable)</span>
+                <span class="code-badge-vuln">VULNERABLE</span>
+              </div>
+              <pre class="code-pre"><code><span class="code-line"><span class="line-num">1</span>&lt;!-- Missing X-Frame-Options or CSP frame-ancestors --&gt;</span>
+<span class="code-line"><span class="line-num">2</span>&lt;div class="action-card"&gt;</span>
+<span class="code-line"><span class="line-num">3</span>  &lt;h3&gt;One-Click Account Transfer&lt;/h3&gt;</span>
+<span class="code-line"><span class="line-num">4</span>  &lt;p&gt;Recipient: attacker@evil.test&lt;/p&gt;</span>
+<span class="code-line line-vuln"><span class="line-num">5</span>  &lt;button id="confirmBtn" onclick="executeTransfer()"&gt;Confirm Action&lt;/button&gt;</span>
+<span class="code-line"><span class="line-num">6</span>&lt;/div&gt;</span>
+<span class="code-line"><span class="line-num">7</span>&lt;script&gt;</span>
+<span class="code-line"><span class="line-num">8</span>  // Missing frame-busting check allows embedding</span>
+<span class="code-line"><span class="line-num">9</span>  function executeTransfer() { finalizeTransaction(500); }</span>
+<span class="code-line"><span class="line-num">10</span>&lt;/script&gt;</span></code></pre>
+              <div class="code-explanation">
+                <strong>Highlighted Line 5:</strong> Triggers on clicks without validating if framed by an attacker.
+              </div>
+            </div>
+
+            <div id="code-section-fixed" class="code-container" style="display: none;">
+              <div class="code-header">
+                <span>sensitive-action.html (Hardened)</span>
+                <span class="code-badge-fixed">DEFENSE ENFORCED</span>
+              </div>
+              <pre class="code-pre"><code><span class="code-line"><span class="line-num">1</span>&lt;!-- Modern Server Defense: CSP frame-ancestors 'none' --&gt;</span>
+<span class="code-line"><span class="line-num">2</span>&lt;script&gt;</span>
+<span class="code-line line-fixed"><span class="line-num">3</span>  if (window.top !== window.self) {</span>
+<span class="code-line line-fixed"><span class="line-num">4</span>    window.top.location = window.self.location; // Frame-busting guard</span>
+<span class="code-line line-fixed"><span class="line-num">5</span>    document.body.style.display = "none";       // Deny rendering in frames</span>
+<span class="code-line"><span class="line-num">6</span>  }</span>
+<span class="code-line"><span class="line-num">7</span>  function executeTransfer() {</span>
+<span class="code-line"><span class="line-num">8</span>    if (window.top !== window.self) throw new Error("Framing prohibited");</span>
+<span class="code-line"><span class="line-num">9</span>    finalizeTransaction(500);</span>
+<span class="code-line"><span class="line-num">10</span>  }</span>
+<span class="code-line"><span class="line-num">11</span>&lt;/script&gt;</span></code></pre>
+              <div class="code-explanation">
+                <strong>Highlighted Lines 3–5:</strong> Frame-buster confirms top-level context, denying nested iframe clicks.
+              </div>
+            </div>
+
+          </div>
+        </article>
+
+        <!-- 4. Why it matters -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 4</span>
+            <h2 class="section-title">Why it matters</h2>
+          </div>
+          <div class="section-content">
+            <p>
+              Clickjacking tricks authenticated visitors into unintended transfers, deletions, or permission grants without consent.
+            </p>
+            <p>
+              <strong>Real-World Incident:</strong> In 2009, Twitter's viral "Don't Click" worm used transparent button overlays to force users to unknowingly retweet the exploit upon clicking anywhere on the page.
+            </p>
+          </div>
+        </article>
+
+        <!-- 6. Sources -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 6</span>
+            <h2 class="section-title">Sources</h2>
+          </div>
+          <div class="section-content">
+            <ul style="list-style-type: square; margin-left: 1.25rem; font-size: 0.88rem;">
+              <li><a href="https://owasp.org/www-community/attacks/Clickjacking" target="_blank" rel="noopener">OWASP: Clickjacking UI Redressing Attack</a></li>
+              <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP: Clickjacking Defense Cheat Sheet</a></li>
+              <li><a href="https://cwe.mitre.org/data/definitions/1021.html" target="_blank" rel="noopener">MITRE: CWE-1021 (Improper Restriction of Rendered UI Layers)</a></li>
+            </ul>
+          </div>
+        </article>
+
+      </div>
+
+      <!-- RIGHT COLUMN: 3. Try it & 5. The fix simulation -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+
+        <!-- 3. Try it -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 3 &amp; 5</span>
+            <h2 class="section-title">Try it &amp; The Fix Playground</h2>
+          </div>
+          <div class="section-content">
+            <p>
+              Select an attacker payload to load the redressing overlay, then click the button inside the interactive canvas. Use the transparency slider to reveal how the attacker conceals the malicious button over the decoy prize!
+            </p>
+
+            <!-- Payload Selection Buttons -->
+            <div class="payload-controls" style="margin-top: 1rem;">
+              <button class="btn-payload" type="button" onclick="loadPayload('transfer')">
+                <span>🔴 Payload 1: Transfer $500</span>
+              </button>
+              <button class="btn-payload" type="button" onclick="loadPayload('delete')">
+                <span>🔴 Payload 2: Delete Security Account</span>
+              </button>
+              <button class="btn-payload" type="button" onclick="loadPayload('subscribe')">
+                <span>🔴 Payload 3: Authorize Premium Bill</span>
+              </button>
+            </div>
+
+            <!-- Transparency Slider -->
+            <div class="slider-control">
+              <label for="opacitySlider">Attacker Overlay Opacity: <strong id="opacityVal">0% (Stealth)</strong></label>
+              <input type="range" id="opacitySlider" min="0" max="100" value="0" oninput="updateOpacity(this.value)">
+            </div>
+
+            <!-- Simulation Stage -->
+            <div id="sim-stage" class="sim-stage">
+              
+              <!-- Decoy Layer (What the user thinks they see) -->
+              <div class="decoy-container">
+                <div class="decoy-layer">
+                  <div style="font-size: 1.1rem; font-weight: 700; color: #fbbf24;">🎉 Congratulations!</div>
+                  <div style="font-size: 0.85rem; color: #cbd5e1; margin-top: 0.2rem;">You won the 42 Security Grand Prize!</div>
+                  <button class="decoy-btn" id="decoyBtn" type="button">Claim Free Prize Now</button>
+                </div>
+
+                <!-- Malicious Layer (Positioned directly over the decoy button) -->
+                <div id="maliciousLayer" class="malicious-layer" style="opacity: 0;">
+                  <div style="font-size: 0.75rem; font-family: var(--font-mono); color: #fca5a5; font-weight: 700; margin-bottom: 0.2rem;">
+                    [ATTACKER IFRAME OVERLAY]
+                  </div>
+                  <button id="hiddenActionBtn" class="hidden-action-btn" type="button" onclick="triggerMaliciousAction()">
+                    Confirm Action
+                  </button>
+                </div>
+
+                <!-- Hardened Blocked Shield (Visible when Fixed mode is active) -->
+                <div id="blockedOverlay" class="blocked-overlay">
+                  <div class="blocked-badge">CSP: FRAME-ANCESTORS 'NONE'</div>
+                  <div style="font-weight: 700; color: #34d399; font-size: 1.1rem; margin-bottom: 0.25rem;">
+                    Framing Blocked by Browser
+                  </div>
+                  <p style="font-size: 0.82rem; color: #94a3b8; max-width: 320px;">
+                    Frame-busting guard and CSP restriction prevented this resource from rendering inside an unauthorized iframe.
+                  </p>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Status Alert Banners -->
+            <div id="banner-vuln" class="status-banner banner-vuln">
+              <span style="font-size: 1.25rem;">⚠️</span>
+              <div>
+                <strong>Exploit Successful!</strong> The decoy click was hijacked by the invisible layer. Unauthorized action executed!
+              </div>
+            </div>
+
+            <div id="banner-fixed" class="status-banner banner-fixed">
+              <span style="font-size: 1.25rem;">🛡️</span>
+              <div>
+                <strong>Payload Blocked!</strong> Frame protection prevented the overlay from rendering. Malicious interaction was neutralized.
+              </div>
+            </div>
+
+            <!-- Console Log -->
+            <div class="console-log" id="console-log">
+              <div class="log-entry">
+                <span class="log-time">[SYSTEM]</span>
+                <span class="log-msg-info">[READY]</span>
+                <span>Select a payload and click the button to test.</span>
+              </div>
+            </div>
+
+          </div>
+        </article>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Global Footer -->
+  <footer class="footer">
+    <p>42 Amman / 42 Irbid &bull; Lab 01: Clickjacking &bull; Pure HTML, CSS &amp; JavaScript</p>
+  </footer>
+
+  <script src="assets/js/sandbox.js"></script>
+  <script>
+    // Lab 1 Specific Logic
+    let currentPayload = {
+      name: "Transfer $500",
+      targetText: "Authorize Transfer $500 to attacker@evil.test",
+      btnText: "Transfer $500 Now"
+    };
+
+    function loadPayload(type) {
+      const hiddenBtn = document.getElementById('hiddenActionBtn');
+      if (type === 'transfer') {
+        currentPayload = {
+          name: "Transfer $500",
+          targetText: "Transfer $500 to attacker account",
+          btnText: "Transfer $500 Now"
+        };
+      } else if (type === 'delete') {
+        currentPayload = {
+          name: "Delete Security Account",
+          targetText: "Permanently delete user profile data",
+          btnText: "Delete Account Now"
+        };
+      } else if (type === 'subscribe') {
+        currentPayload = {
+          name: "Authorize Premium Bill",
+          targetText: "Auto-debit $99/month subscription fee",
+          btnText: "Authorize Billing Now"
+        };
+      }
+
+      hiddenBtn.textContent = currentPayload.btnText;
+      Sandbox.resetSimulationStage();
+      Sandbox.log(`Payload loaded: [${currentPayload.name}]`, "info");
+    }
+
+    function updateOpacity(val) {
+      const layer = document.getElementById('maliciousLayer');
+      const valLabel = document.getElementById('opacityVal');
+      const op = val / 100;
+      layer.style.opacity = op;
+      valLabel.textContent = `${val}% ${val == 0 ? '(Stealth)' : val == 100 ? '(Fully Visible)' : ''}`;
+    }
+
+    function triggerMaliciousAction() {
+      const mode = Sandbox.getMode();
+      const bannerVuln = document.getElementById('banner-vuln');
+      const bannerFixed = document.getElementById('banner-fixed');
+      const simStage = document.getElementById('sim-stage');
+
+      if (mode === 'vulnerable') {
+        simStage.className = 'sim-stage state-vuln-triggered';
+        bannerVuln.style.display = 'flex';
+        bannerFixed.style.display = 'none';
+        Sandbox.log(`CLICKJACK EXPLOITED: Target action executed -> [${currentPayload.targetText}]`, "vuln");
+      } else {
+        simStage.className = 'sim-stage state-fixed-blocked';
+        bannerFixed.style.display = 'flex';
+        bannerVuln.style.display = 'none';
+        Sandbox.log(`ATTACK PREVENTED: Frame-busting / CSP blocked clickjacking attempt on [${currentPayload.name}].`, "fixed");
+      }
+    }
+
+    // Connect decoy button click to trigger as well (so clicking either button in vulnerable mode causes exploit)
+    document.getElementById('decoyBtn').addEventListener('click', function(e) {
+      const mode = Sandbox.getMode();
+      if (mode === 'vulnerable') {
+        triggerMaliciousAction();
+      } else {
+        Sandbox.log("Benign interaction on safe decoy button processed without incident.", "fixed");
+        Sandbox.resetSimulationStage();
+      }
+    });
+
+    // Update overlay visibility on mode toggle
+    Sandbox.onModeChange(function(newMode) {
+      const blockedOverlay = document.getElementById('blockedOverlay');
+      const maliciousLayer = document.getElementById('maliciousLayer');
+      if (newMode === 'fixed') {
+        blockedOverlay.style.display = 'flex';
+        maliciousLayer.style.display = 'none';
+      } else {
+        blockedOverlay.style.display = 'none';
+        maliciousLayer.style.display = 'flex';
+      }
+    });
+  </script>
+</body>
+</html>

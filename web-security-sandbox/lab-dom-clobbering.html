@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lab 3: DOM Clobbering | Web Security Sandbox</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    /* Lab 3 Custom Playground Styles */
+    .markup-editor {
+      width: 100%;
+      background: #0a0e17;
+      border: 1px solid var(--surface-border-bright);
+      border-radius: var(--radius-sm);
+      color: #38bdf8;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      padding: 0.75rem;
+      resize: vertical;
+      min-height: 80px;
+      margin-bottom: 0.75rem;
+    }
+
+    .markup-editor:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+    }
+
+    .admin-vault {
+      display: none;
+      background: #111e38;
+      border: 2px solid var(--vuln-color);
+      border-radius: var(--radius-sm);
+      padding: 1.25rem;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      animation: fadeIn 0.25s ease;
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.3);
+    }
+
+    .admin-badge {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      background: #dc2626;
+      color: #fff;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      display: inline-block;
+      margin-bottom: 0.5rem;
+      font-weight: 700;
+    }
+
+    .user-vault {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius-sm);
+      padding: 1.25rem;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .clobbered-inspect {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      background: #050811;
+      padding: 0.5rem;
+      border-radius: 4px;
+      border: 1px solid var(--surface-border);
+      margin-top: 0.5rem;
+      color: #94a3b8;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <header class="header-nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="brand-icon">42</div>
+        <span>Security Sandbox</span>
+      </a>
+      <nav>
+        <ul class="nav-links">
+          <li><a href="index.html" class="nav-link">Home</a></li>
+          <li><a href="lab-clickjacking.html" class="nav-link">Lab 1: Clickjacking</a></li>
+          <li><a href="lab-open-redirect.html" class="nav-link">Lab 2: Open Redirect</a></li>
+          <li><a href="lab-dom-clobbering.html" class="nav-link active">Lab 3: DOM Clobbering</a></li>
+          <li><span id="lab-word-counter" class="word-counter-badge">Calculating words...</span></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Wrapper -->
+  <main class="main-wrapper">
+
+    <!-- Page Hero -->
+    <section class="page-hero">
+      <div class="hero-meta">
+        <span class="tag-badge tag-owasp">Challenge Lab — Logic Corruption</span>
+        <span class="tag-badge tag-cwe">OWASP DOM Clobbering</span>
+        <span class="tag-badge tag-lab">Lab 03</span>
+      </div>
+      <h1 class="hero-title">DOM Clobbering (Logic Collision)</h1>
+      <p class="hero-subtitle">
+        Script-free, benign HTML elements clobber global JavaScript namespaces, corrupting application logic to unlock unauthorized functionality.
+      </p>
+    </section>
+
+    <!-- Master Vulnerable / Fixed Toggle -->
+    <section id="mode-toggle-wrapper" class="toggle-wrapper mode-vulnerable">
+      <div class="toggle-info">
+        <h3>Sandbox Defense Controller</h3>
+        <p id="mode-status-text"><span style="color: var(--vuln-color);">● Vulnerable Mode Active</span> — Unchecked global property trust</p>
+      </div>
+      <div class="switch-container">
+        <div class="toggle-btn-group">
+          <button id="toggle-btn-vuln" class="toggle-pill pill-vuln active" type="button">Vulnerable</button>
+          <button id="toggle-btn-fixed" class="toggle-pill pill-fixed" type="button">Fixed</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grid Layout -->
+    <div class="lab-grid lab-grid-split">
+
+      <!-- LEFT COLUMN: 1. What it is, 2. The line, 4. Why it matters, 6. Sources -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+
+        <!-- 1. What it is -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 1</span>
+            <h2 class="section-title">What it is</h2>
+          </div>
+          <div class="section-content">
+            <p>
+              DOM Clobbering is a naming collision vulnerability where benign HTML elements (such as forms or anchors with specific <code>id</code> and <code>name</code> attributes) create unexpected window-scoped objects. When scripts expect an uninitialized variable to be undefined or boolean, the clobbered DOM element overrides it, corrupting conditional checks without executing scripts.
+            </p>
+          </div>
+        </article>
+
+        <!-- 2. The line -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 2</span>
+            <h2 class="section-title">The line</h2>
+          </div>
+          <div class="section-content">
+            <p>
+              Vulnerable script trusting global object presence:
+            </p>
+
+            <div id="code-section-vuln" class="code-container">
+              <div class="code-header">
+                <span>role-manager.js (Vulnerable)</span>
+                <span class="code-badge-vuln">VULNERABLE</span>
+              </div>
+              <pre class="code-pre"><code><span class="code-line"><span class="line-num">1</span>function renderControlCenter() {</span>
+<span class="code-line"><span class="line-num">2</span>  // Injected HTML can inject window.systemConfig</span>
+<span class="code-line"><span class="line-num">3</span>  const config = window.systemConfig;</span>
+<span class="code-line"><span class="line-num">4</span>  </span>
+<span class="code-line line-vuln"><span class="line-num">5</span>  if (config && config.isAdmin) {</span>
+<span class="code-line line-vuln"><span class="line-num">6</span>    showRestrictedAdminPanel(); // DOM element evaluates truthy</span>
+<span class="code-line"><span class="line-num">7</span>  } else {</span>
+<span class="code-line"><span class="line-num">8</span>    showStandardUserProfile();</span>
+<span class="code-line"><span class="line-num">9</span>  }</span>
+<span class="code-line"><span class="line-num">10</span>}</span></code></pre>
+              <div class="code-explanation">
+                <strong>Highlighted Lines 5–6:</strong> Loose truthiness check treats an injected <code>HTMLInputElement</code> object as authorized admin access.
+              </div>
+            </div>
+
+            <div id="code-section-fixed" class="code-container" style="display: none;">
+              <div class="code-header">
+                <span>role-manager.js (Hardened)</span>
+                <span class="code-badge-fixed">STRICT TYPE CHECK ENFORCED</span>
+              </div>
+              <pre class="code-pre"><code><span class="code-line"><span class="line-num">1</span>const SAFE_STATE = Object.freeze({ isAdmin: false });</span>
+<span class="code-line"><span class="line-num">2</span>function isLegitimateBoolean(val) {</span>
+<span class="code-line line-fixed"><span class="line-num">3</span>  // Deny values that are HTMLElement or not primitive booleans</span>
+<span class="code-line line-fixed"><span class="line-num">4</span>  return typeof val === "boolean" && !(val instanceof HTMLElement);</span>
+<span class="code-line"><span class="line-num">5</span>}</span>
+<span class="code-line"><span class="line-num">6</span>function renderControlCenter() {</span>
+<span class="code-line line-fixed"><span class="line-num">7</span>  if (isLegitimateBoolean(SAFE_STATE.isAdmin) && SAFE_STATE.isAdmin === true) {</span>
+<span class="code-line"><span class="line-num">8</span>    showRestrictedAdminPanel();</span>
+<span class="code-line"><span class="line-num">9</span>  } else {</span>
+<span class="code-line"><span class="line-num">10</span>    showStandardUserProfile(); // Clobbered elements fail boolean check</span>
+<span class="code-line"><span class="line-num">11</span>  }</span>
+<span class="code-line"><span class="line-num">12</span>}</span></code></pre>
+              <div class="code-explanation">
+                <strong>Highlighted Lines 3–4 &amp; 7:</strong> Primitive type-checking ensures DOM nodes cannot satisfy logic conditions.
+              </div>
+            </div>
+
+          </div>
+        </article>
+
+        <!-- 4. Why it matters -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 4</span>
+            <h2 class="section-title">Why it matters</h2>
+          </div>
+          <div class="section-content">
+            <p>
+              DOM Clobbering slips past sanitizers that only strip script tags. By collision with global identifiers, attackers disable defenses, manipulate routing, or unlock hidden admin features.
+            </p>
+            <p>
+              <strong>Real-World Incident:</strong> In Google Gmail, researchers bypassed HTML sanitization via DOM clobbering by naming form elements to overwrite core prototype methods, forcing an unsafe execution path.
+            </p>
+          </div>
+        </article>
+
+        <!-- 6. Sources -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 6</span>
+            <h2 class="section-title">Sources</h2>
+          </div>
+          <div class="section-content">
+            <ul style="list-style-type: square; margin-left: 1.25rem; font-size: 0.88rem;">
+              <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/DOM_Clobbering_Prevention_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP: DOM Clobbering Prevention Cheat Sheet</a></li>
+              <li><a href="https://portswigger.net/web-security/dom-based/dom-clobbering" target="_blank" rel="noopener">PortSwigger: DOM Clobbering Guide</a></li>
+            </ul>
+          </div>
+        </article>
+
+      </div>
+
+      <!-- RIGHT COLUMN: 3. Try it & 5. The fix simulation -->
+      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+
+        <!-- 3. Try it -->
+        <article class="section-card">
+          <div class="section-card-header">
+            <span class="section-number">SECTION 3 &amp; 5</span>
+            <h2 class="section-title">Try it &amp; The Fix Playground</h2>
+          </div>
+          <div class="section-content">
+            <p>
+              Insert sanitized HTML markup into the user comment input. Click a payload button or enter custom markup, then test how the script resolves the global reference.
+            </p>
+
+            <!-- Payload Presets -->
+            <div class="payload-controls" style="margin-top: 1rem;">
+              <button class="btn-payload" type="button" onclick="loadClobberPayload('form')">
+                <span>🔴 Payload 1: Form &amp; Named Input</span>
+              </button>
+              <button class="btn-payload" type="button" onclick="loadClobberPayload('anchor')">
+                <span>🔴 Payload 2: Anchor Attribute Collision</span>
+              </button>
+              <button class="btn-payload" type="button" onclick="loadClobberPayload('benign')">
+                <span>🟢 Payload 3: Clean Comment</span>
+              </button>
+            </div>
+
+            <!-- Markup Input Box -->
+            <label for="markupInput" style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
+              Sanitized HTML Markup Container:
+            </label>
+            <textarea id="markupInput" class="markup-editor">&lt;form id="systemConfig"&gt;&lt;input name="isAdmin" value="true"&gt;&lt;/form&gt;</textarea>
+
+            <button class="btn-payload" type="button" style="background: var(--accent-cyan); color: #0a0e17; font-weight: 700; margin-bottom: 1.25rem;" onclick="processMarkup()">
+              Inject Markup &amp; Evaluate Logic &rarr;
+            </button>
+
+            <!-- Hidden Sandbox DOM Sink -->
+            <div id="clobberSink" style="display: none;"></div>
+
+            <!-- Simulation Stage -->
+            <div id="sim-stage" class="sim-stage">
+              
+              <!-- Standard User View -->
+              <div id="userVaultView" class="user-vault">
+                <div style="font-weight: 700; color: #94a3b8; font-size: 1rem; margin-bottom: 0.25rem;">
+                  Standard Visitor View
+                </div>
+                <p style="font-size: 0.82rem; color: #64748b;">
+                  Privileged features are locked. <code>systemConfig.isAdmin</code> is unresolved.
+                </p>
+                <div class="clobbered-inspect" id="variableInspection">
+                  window.systemConfig: undefined
+                </div>
+              </div>
+
+              <!-- Clobbered Privileged Admin Panel (Unlocked when exploited) -->
+              <div id="adminVaultView" class="admin-vault">
+                <span class="admin-badge">PRIVILEGE ESCALATION</span>
+                <div style="font-weight: 800; color: #f87171; font-size: 1.15rem; margin-bottom: 0.25rem;">
+                  Restricted Admin Control Panel
+                </div>
+                <p style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 0.75rem;">
+                  Logic corrupted via DOM collision! The script evaluated an <code>HTMLInputElement</code> as boolean true.
+                </p>
+                <div class="clobbered-inspect" id="clobberedStateText">
+                  [CLOBBERED] window.systemConfig.isAdmin -&gt; [object HTMLInputElement]
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Status Banners -->
+            <div id="banner-vuln" class="status-banner banner-vuln">
+              <span style="font-size: 1.25rem;">⚠️</span>
+              <div>
+                <strong>DOM Clobbering Exploited!</strong> An HTML element hijacked the global namespace, corrupting application logic.
+              </div>
+            </div>
+
+            <div id="banner-fixed" class="status-banner banner-fixed">
+              <span style="font-size: 1.25rem;">🛡️</span>
+              <div>
+                <strong>Attack Blocked!</strong> Strict type check detected an HTMLElement instead of a boolean. Admin panel remains secured.
+              </div>
+            </div>
+
+            <!-- Console Log -->
+            <div class="console-log" id="console-log">
+              <div class="log-entry">
+                <span class="log-time">[SYSTEM]</span>
+                <span class="log-msg-info">[READY]</span>
+                <span>Select a payload and test DOM namespace resolution.</span>
+              </div>
+            </div>
+
+          </div>
+        </article>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Global Footer -->
+  <footer class="footer">
+    <p>42 Amman / 42 Irbid &bull; Lab 03: DOM Clobbering &bull; Pure HTML, CSS &amp; JavaScript</p>
+  </footer>
+
+  <script src="assets/js/sandbox.js"></script>
+  <script>
+    // Lab 3 Logic
+    function loadClobberPayload(type) {
+      const editor = document.getElementById('markupInput');
+      if (type === 'form') {
+        editor.value = '<form id="systemConfig"><input name="isAdmin" value="true"></form>';
+      } else if (type === 'anchor') {
+        editor.value = '<a id="systemConfig" name="isAdmin" href="#admin-override"></a>';
+      } else if (type === 'benign') {
+        editor.value = '<p>Great educational sandbox! Very clean UI.</p>';
+      }
+      Sandbox.resetSimulationStage();
+      Sandbox.log(`Loaded payload markup: [${type}]`, "info");
+    }
+
+    function processMarkup() {
+      const markup = document.getElementById('markupInput').value;
+      const sink = document.getElementById('clobberSink');
+      const inspectBox = document.getElementById('variableInspection');
+      const clobberedText = document.getElementById('clobberedStateText');
+      const userView = document.getElementById('userVaultView');
+      const adminView = document.getElementById('adminVaultView');
+      const simStage = document.getElementById('sim-stage');
+      const bannerVuln = document.getElementById('banner-vuln');
+      const bannerFixed = document.getElementById('banner-fixed');
+      const mode = Sandbox.getMode();
+
+      // Clean old sink
+      sink.innerHTML = '';
+      delete window.systemConfig;
+
+      // Inject markup into sink
+      sink.innerHTML = markup;
+
+      // Inspect global namespace property collision
+      const clobberedObj = window.systemConfig;
+      const hasClobbering = !!(clobberedObj && (clobberedObj.isAdmin || clobberedObj.name === 'isAdmin'));
+
+      if (mode === 'vulnerable') {
+        // VULNERABLE CHECK: Naive loose truthiness check
+        if (hasClobbering) {
+          userView.style.display = 'none';
+          adminView.style.display = 'block';
+          clobberedText.innerHTML = `<strong>Collision detected:</strong> window.systemConfig.isAdmin is ${clobberedObj.isAdmin || clobberedObj}`;
+          
+          simStage.className = 'sim-stage state-vuln-triggered';
+          bannerVuln.style.display = 'flex';
+          bannerFixed.style.display = 'none';
+          Sandbox.log(`DOM CLOBBERING EXPLOIT: Global reference hijacked by <${clobberedObj.tagName.toLowerCase()}> element. Admin panel rendered!`, "vuln");
+        } else {
+          userView.style.display = 'block';
+          adminView.style.display = 'none';
+          inspectBox.textContent = `window.systemConfig: ${clobberedObj ? clobberedObj.toString() : 'undefined'}`;
+          Sandbox.log("Normal content rendered. No authorization collision.", "info");
+        }
+      } else {
+        // FIXED CHECK: Strict primitive boolean type verification
+        // Never trust global elements; must be strict primitive boolean
+        const isLegitAdmin = typeof clobberedObj?.isAdmin === 'boolean' && !(clobberedObj?.isAdmin instanceof HTMLElement);
+
+        userView.style.display = 'block';
+        adminView.style.display = 'none';
+
+        if (hasClobbering) {
+          inspectBox.innerHTML = `<span style="color: var(--fixed-color);">[DEFENSE TRIGGERED]</span> Clobbered DOM reference rejected. Type: <strong>${typeof clobberedObj} (${clobberedObj.constructor.name})</strong>`;
+          simStage.className = 'sim-stage state-fixed-blocked';
+          bannerFixed.style.display = 'flex';
+          bannerVuln.style.display = 'none';
+          Sandbox.log(`DOM CLOBBERING BLOCKED: Target was an HTMLElement (${clobberedObj.constructor.name}), not a boolean. Denied access.`, "fixed");
+        } else {
+          inspectBox.textContent = `window.systemConfig: safe / unaffected`;
+          Sandbox.log("Markup processed safely in hardened mode.", "fixed");
+        }
+      }
+    }
+
+    Sandbox.onModeChange(function() {
+      processMarkup();
+    });
+  </script>
+</body>
+</html>

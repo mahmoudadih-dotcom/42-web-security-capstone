@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Final Study in Web Application Security — 42 Amman &amp; Irbid</title>
+<meta name="description" content="Three client-side web vulnerabilities, staged as live exploits and closed off with their proper defenses, built entirely in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#17140f;
+  --paper:#e8e1ce;
+  --paper-dim:#a99c82;
+  --brass:#b08a47;
+  --rule:rgba(176,138,71,.28);
+  --serif:'Spectral',Georgia,serif;
+  --sans:'Public Sans',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--serif);font-size:18px;line-height:1.65;-webkit-font-smoothing:antialiased;}
+a{color:inherit;}
+a:focus-visible{outline:2px solid var(--brass);outline-offset:3px;}
+h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0;color:var(--paper);}
+p{margin:0 0 1rem;}
+
+header{border-bottom:1px solid var(--rule);}
+.nav-row{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;flex-wrap:wrap;padding:1.25rem clamp(1.25rem,4vw,3rem);max-width:1100px;margin:0 auto;}
+.brand{display:flex;align-items:center;gap:.7rem;text-decoration:none;}
+.brand span{font-family:var(--sans);font-weight:600;font-size:.98rem;}
+.navlinks{display:flex;gap:1.75rem;list-style:none;margin:0;padding:0;flex-wrap:wrap;font-family:var(--sans);font-size:.92rem;}
+.navlinks a{text-decoration:none;color:var(--paper-dim);border-bottom:1px solid transparent;padding-bottom:.2rem;}
+.navlinks a:hover,.navlinks a.active{color:var(--paper);border-color:var(--brass);}
+
+.hero{padding:5.5rem 0 5rem;}
+.hero-grid{display:flex;gap:4rem;max-width:1100px;margin:0 auto;padding:0 clamp(1.25rem,4vw,3rem);align-items:flex-start;}
+.hero-main{flex:1 1 60%;}
+.hero-main h1{font-size:clamp(2rem,4.4vw,3rem);line-height:1.2;max-width:14ch;}
+.hero-main p{margin-top:1.5rem;color:var(--paper-dim);font-size:1.12rem;max-width:52ch;}
+.hero-aside{flex:1 1 32%;border-left:1px solid var(--rule);padding-left:2rem;}
+.hero-aside p{font-family:var(--sans);font-size:.85rem;color:var(--paper-dim);margin:0 0 .9rem;}
+.hero-aside ul{list-style:none;margin:0;padding:0;font-size:1.05rem;}
+.hero-aside li{border-top:1px solid var(--rule);}
+.hero-aside li:first-child{border-top:none;}
+.hero-aside a{display:block;padding:.6rem 0;text-decoration:none;}
+.hero-aside a:hover{color:var(--brass);}
+@media(max-width:800px){.hero-grid{flex-direction:column;gap:2rem;}.hero-aside{border-left:none;border-top:1px solid var(--rule);padding:2rem 0 0;}}
+
+.exhibits{padding:1rem 0 5rem;}
+.exhibits .container h2{font-size:1.7rem;margin-bottom:2.5rem;}
+.exhibit-row{display:flex;border-top:1px solid var(--rule);}
+.exhibit{flex:1 1 0;padding:2.25rem 2rem 2.25rem 0;border-left:1px solid var(--rule);}
+.exhibit:first-child{border-left:none;padding-left:0;}
+.exhibit .code{font-family:var(--mono);font-size:.78rem;color:var(--brass);display:block;margin-bottom:1rem;}
+.exhibit h3{font-size:1.3rem;margin-bottom:.9rem;}
+.exhibit p{color:var(--paper-dim);font-size:.98rem;}
+.exhibit .defense{font-family:var(--sans);font-size:.86rem;color:var(--paper-dim);margin-bottom:1.3rem;}
+.exhibit a.open{font-family:var(--sans);font-size:.92rem;text-decoration:none;border-bottom:1px solid var(--brass);padding-bottom:.15rem;}
+.exhibit a.open:hover{color:var(--brass);}
+@media(max-width:800px){.exhibit-row{flex-direction:column;}.exhibit{border-left:none;padding:2rem 0;border-top:1px solid var(--rule);}.exhibit:first-child{border-top:none;padding-top:0;}}
+
+.method{padding:1rem 0 5rem;}
+.method-inner{max-width:640px;}
+.method h2{font-size:1.5rem;margin-bottom:1.5rem;}
+.method p{color:var(--paper-dim);font-size:1.05rem;}
+.method p::first-letter{font-size:3.2rem;font-weight:600;float:left;line-height:.78;padding:.08rem .5rem 0 0;color:var(--brass);}
+
+.colophon{padding:3rem 0 4rem;border-top:1px solid var(--rule);}
+.colophon h2{font-size:1.1rem;font-family:var(--sans);font-weight:600;margin-bottom:1.75rem;}
+.colophon dl{display:grid;grid-template-columns:1fr 1fr;gap:1rem 2rem;margin:0;font-family:var(--sans);font-size:.92rem;}
+.colophon dt{color:var(--paper);font-weight:500;}
+.colophon dd{margin:0;color:var(--paper-dim);}
+@media(max-width:600px){.colophon dl{grid-template-columns:1fr;}}
+
+footer{padding:2rem clamp(1.25rem,4vw,3rem) 2.5rem;max-width:1100px;margin:0 auto;}
+footer p{font-family:var(--sans);font-size:.82rem;color:var(--paper-dim);margin:0;}
+.container{max-width:1100px;margin:0 auto;padding:0 clamp(1.25rem,4vw,3rem);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="nav-row">
+    <a href="index.html" class="brand">
+      <svg width="28" height="32" viewBox="0 0 30 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M15 1.5 L28 6 V15.5 C28 24 22.5 29.5 15 32.5 C7.5 29.5 2 24 2 15.5 V6 Z" stroke="#b08a47" stroke-width="1.3"/>
+        <text x="15" y="20.5" text-anchor="middle" font-family="Public Sans, sans-serif" font-size="10" font-weight="600" fill="#e8e1ce">42</text>
+      </svg>
+      <span>42 Security Sandbox</span>
+    </a>
+    <nav>
+      <ul class="navlinks">
+        <li><a href="index.html" class="active">Home</a></li>
+        <li><a href="lab1.html">Clickjacking</a></li>
+        <li><a href="lab2.html">Open Redirect</a></li>
+        <li><a href="lab3.html">DOM Clobbering</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="hero">
+    <div class="hero-grid">
+      <div class="hero-main">
+        <h1>A Final Study in Web Application Security</h1>
+        <p>Three client-side vulnerabilities, staged as live exploits and then closed off with their proper defenses — built without a server, a database, or a single external dependency.</p>
+      </div>
+      <aside class="hero-aside">
+        <p>In this study</p>
+        <ul>
+          <li><a href="lab1.html">Clickjacking</a></li>
+          <li><a href="lab2.html">Open URL Redirection</a></li>
+          <li><a href="lab3.html">DOM Clobbering</a></li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <section class="exhibits" id="exhibits">
+    <div class="container">
+      <h2>Inside the Three Exploits</h2>
+      <div class="exhibit-row">
+
+        <article class="exhibit">
+          <span class="code">OWASP A05:2021, CWE-1021</span>
+          <h3>Clickjacking</h3>
+          <p>Also known as UI redressing. An invisible action layer sits above a familiar decoy button, so one ordinary click authorizes something the visitor never agreed to.</p>
+          <p class="defense">Closed off with frame-busting script and a CSP frame-ancestors directive.</p>
+          <a class="open" href="lab1.html">Open this exhibit</a>
+        </article>
+
+        <article class="exhibit">
+          <span class="code">OWASP A01:2021, CWE-601</span>
+          <h3>Open URL Redirection</h3>
+          <p>An unchecked destination parameter carries a visitor straight from a trusted address into a page built to imitate it, with nothing in the address bar to give it away.</p>
+          <p class="defense">Closed off with a strict allow-list of relative paths.</p>
+          <a class="open" href="lab2.html">Open this exhibit</a>
+        </article>
+
+        <article class="exhibit">
+          <span class="code">Challenge lab, logic corruption</span>
+          <h3>DOM Clobbering</h3>
+          <p>Markup alone, no script required, can collide with the window's own properties, quietly replacing a variable the application trusted and unlocking logic meant to stay out of reach.</p>
+          <p class="defense">Closed off with explicit type-checking and Object.hasOwn().</p>
+          <a class="open" href="lab3.html">Open this exhibit</a>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="method" id="method">
+    <div class="container method-inner">
+      <h2>A Note on the Architecture</h2>
+      <p>Every exhibit in this study runs strictly within the browser's own memory. In keeping with the evaluation rules of the 42 curriculum, no server, external database, or real user credential is involved at any stage, and each vulnerability, along with the defense that follows it, behaves the same way in any modern browser.</p>
+    </div>
+  </section>
+
+  <section class="colophon" id="credits">
+    <div class="container">
+      <h2>Assembled By</h2>
+      <dl>
+        <dt>Member One</dt><dd>Clickjacking — research and build</dd>
+        <dt>Member Two</dt><dd>Open Redirect — build and quality review</dd>
+        <dt>Member Three</dt><dd>DOM Clobbering — build and underlying engine</dd>
+        <dt>Member Four</dt><dd>Visual system and layout</dd>
+        <dt>Member Five</dt><dd>Presentation and audience questions</dd>
+      </dl>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>École 42, Amman and Irbid — Interactive Web Security Sandbox</p>
+</footer>
+
+</body>
+</html>

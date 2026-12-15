@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Web Security Sandbox | 42 Amman & Irbid</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <header class="header-nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="brand-icon">42</div>
+        <span>Security Sandbox</span>
+      </a>
+      <nav>
+        <ul class="nav-links">
+          <li><a href="index.html" class="nav-link active">Home</a></li>
+          <li><a href="lab-clickjacking.html" class="nav-link">Lab 1: Clickjacking</a></li>
+          <li><a href="lab-open-redirect.html" class="nav-link">Lab 2: Open Redirect</a></li>
+          <li><a href="lab-dom-clobbering.html" class="nav-link">Lab 3: DOM Clobbering</a></li>
+          <li><span class="badge-42">42 Network</span></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-wrapper">
+
+    <!-- Hero Section -->
+    <section class="hero-home">
+      <div class="hero-meta" style="justify-content: center;">
+        <span class="tag-badge tag-lab">Final Security Project</span>
+        <span class="tag-badge tag-owasp">100% Client-Side</span>
+        <span class="tag-badge tag-cwe">Pure HTML / CSS / JS</span>
+      </div>
+      <h1>Interactive Web Security Sandbox</h1>
+      <p class="hero-lead">
+        Explore three critical web vulnerabilities running entirely in your browser. Launch interactive payloads, observe live exploits in real-time, switch to the hardened defense, and verify that the exact same attack vector is safely blocked.
+      </p>
+    </section>
+
+    <!-- Lab Catalog Grid -->
+    <section class="cards-catalog">
+
+      <!-- Lab 1: Clickjacking -->
+      <article class="catalog-card">
+        <div class="catalog-card-header">
+          <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+            <span class="tag-badge tag-owasp">OWASP A05:2021</span>
+            <span class="tag-badge tag-cwe">CWE-1021</span>
+          </div>
+          <h2 class="catalog-card-title">01. Clickjacking (UI Redressing)</h2>
+          <p class="catalog-card-desc">
+            An invisible, malicious action layer is overlaid directly above a visible decoy button, tricking users into clicking unauthorized actions.
+          </p>
+        </div>
+        <div>
+          <div style="font-size: 0.82rem; color: var(--text-dim); margin-bottom: 1rem; font-family: var(--font-mono);">
+            Defense: Frame-busting &amp; CSP frame-ancestors
+          </div>
+          <a href="lab-clickjacking.html" class="btn-card-action">Launch Clickjacking Lab &rarr;</a>
+        </div>
+      </article>
+
+      <!-- Lab 2: Open Redirect -->
+      <article class="catalog-card">
+        <div class="catalog-card-header">
+          <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+            <span class="tag-badge tag-owasp">OWASP A01:2021</span>
+            <span class="tag-badge tag-cwe">CWE-601</span>
+          </div>
+          <h2 class="catalog-card-title">02. Open URL Redirection</h2>
+          <p class="catalog-card-desc">
+            Unvalidated target parameters redirect visitors from trusted domains directly into attacker-controlled phishing destinations.
+          </p>
+        </div>
+        <div>
+          <div style="font-size: 0.82rem; color: var(--text-dim); margin-bottom: 1rem; font-family: var(--font-mono);">
+            Defense: Strict relative path validation allow-list
+          </div>
+          <a href="lab-open-redirect.html" class="btn-card-action">Launch Open Redirect Lab &rarr;</a>
+        </div>
+      </article>
+
+      <!-- Lab 3: DOM Clobbering -->
+      <article class="catalog-card">
+        <div class="catalog-card-header">
+          <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+            <span class="tag-badge tag-owasp">Challenge Lab</span>
+            <span class="tag-badge tag-cwe">Logic Corruption</span>
+          </div>
+          <h2 class="catalog-card-title">03. DOM Clobbering</h2>
+          <p class="catalog-card-desc">
+            Script-free HTML input creates window-level DOM property collisions, silently overriding variable references to unlock restricted application logic.
+          </p>
+        </div>
+        <div>
+          <div style="font-size: 0.82rem; color: var(--text-dim); margin-bottom: 1rem; font-family: var(--font-mono);">
+            Defense: Explicit type checking &amp; Object.hasOwn()
+          </div>
+          <a href="lab-dom-clobbering.html" class="btn-card-action">Launch DOM Clobbering Lab &rarr;</a>
+        </div>
+      </article>
+
+    </section>
+
+    <!-- Project Specifications & Architecture -->
+    <section class="section-card" style="margin-bottom: 2.5rem;">
+      <div class="section-card-header">
+        <span class="section-number">ARCHITECTURE</span>
+        <h3 class="section-title">Zero-Backend Security Architecture</h3>
+      </div>
+      <div class="section-content">
+        <p>
+          Every demonstration in this sandbox runs strictly inside client-side browser memory. Following the 42 evaluation rules, no servers, external databases, or user credentials are used. Vulnerabilities and mitigations operate deterministically across all standard modern browsers.
+        </p>
+      </div>
+
+      <div class="team-grid">
+        <div class="team-card">
+          <div class="team-role">Member 1</div>
+          <div class="team-name">Clickjacking Research &amp; Build</div>
+        </div>
+        <div class="team-card">
+          <div class="team-role">Member 2</div>
+          <div class="team-name">Open Redirect &amp; QA Lead</div>
+        </div>
+        <div class="team-card">
+          <div class="team-role">Member 3</div>
+          <div class="team-name">DOM Clobbering &amp; Engine</div>
+        </div>
+        <div class="team-card">
+          <div class="team-role">Member 4</div>
+          <div class="team-name">Design System &amp; Layout</div>
+        </div>
+        <div class="team-card">
+          <div class="team-role">Member 5</div>
+          <div class="team-name">Presentation &amp; Q&amp;A Lead</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Global Footer -->
+  <footer class="footer">
+    <p>42 Amman / 42 Irbid &bull; Interactive Web Security Sandbox &bull; Pure HTML, CSS &amp; JavaScript</p>
+  </footer>
+
+  <script src="assets/js/sandbox.js"></script>
+</body>
+</html>
